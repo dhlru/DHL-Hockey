@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ДХЛ - Хоккей будущего</title>
+    <!-- ТОЛЬКО нужные библиотеки Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <!-- Storage УБРАЛИ - он не нужен -->
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            background: #0a0a0a; 
+            color: white; 
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-image: linear-gradient(rgba(255,0,60,0.1) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(255,0,60,0.1) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        h1 { 
+            color: #ff003c; 
+            text-align: center;
+            margin: 20px 0;
+            text-shadow: 0 0 10px #ff003c;
+            font-size: 28px;
+        }
+        .btn {
+            background: #00a8ff;
+            color: white;
+            border: none;
+            padding: 15px 20px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            display: block;
+            width: 100%;
+            margin: 10px 0;
+            transition: all 0.3s;
+        }
+        .btn:hover { 
+            background: #0097e6;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,168,255,0.4);
+        }
+        .btn-red {
+            background: #ff003c;
+        }
+        .btn-red:hover {
+            background: #e10600;
+            box-shadow: 0 5px 15px rgba(255,0,60,0.4);
+        }
+        .login-form {
+            background: rgba(26, 26, 26, 0.9);
+            padding: 25px;
+            border-radius: 15px;
+            margin: 20px 0;
+            border: 3px solid #ff003c;
+            box-shadow: 0 10px 30px rgba(255,0,60,0.2);
+        }
+        input {
+            width: 100%;
+            padding: 15px;
+            margin: 12px 0;
+            background: rgba(42, 42, 42, 0.8);
+            border: 2px solid #ff003c;
+            border-radius: 8px;
+            color: white;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #00a8ff;
+            box-shadow: 0 0 10px rgba(0,168,255,0.5);
+        }
+        .message {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+            border: 2px solid transparent;
+        }
+        .success { 
+            background: rgba(46, 204, 113, 0.2); 
+            color: #2ecc71;
+            border-color: #2ecc71;
+        }
+        .error { 
+            background: rgba(231, 76, 60, 0.2); 
+            color: #e74c3c;
+            border-color: #e74c3c;
+        }
+        .team-list { 
+            margin: 30px 0; 
+            background: rgba(26, 26, 26, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            border: 2px solid #00a8ff;
+        }
+        .team-item {
+            background: rgba(42, 42, 42, 0.9);
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 10px;
+            border-left: 5px solid #ff003c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+        }
+        .team-item:hover {
+            transform: translateX(10px);
+            background: rgba(255,0,60,0.1);
+        }
+        .team-logo {
+            width: 50px;
+            height: 50px;
+            background: #1a1a1a;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 18px;
+            border: 2px solid #ff003c;
+            margin-right: 15px;
+        }
+        .team-info {
+            display: flex;
+            align-items: center;
+            flex: 1;
+        }
+        .team-details {
+            flex: 1;
+        }
+        .team-points {
+            text-align: right;
+            min-width: 80px;
+        }
+        .admin-panel {
+            background: rgba(0, 168, 255, 0.15);
+            padding: 25px;
+            border-radius: 15px;
+            margin: 25px 0;
+            border: 3px solid #00a8ff;
+            box-shadow: 0 10px 30px rgba(0,168,255,0.2);
+        }
+        .form-group {
+            margin: 20px 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #00a8ff;
+            font-weight: bold;
+        }
+        .status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.9);
+            padding: 10px 15px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border: 2px solid #2ecc71;
+        }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #2ecc71;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        .logo-url-input {
+            font-size: 14px;
+            padding: 10px;
+            background: rgba(255,255,255,0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- ШАПКА САЙТА -->
+        <div style="text-align: center; margin-bottom: 30px;">
+            <div style="font-size: 40px; color: #ff003c; font-weight: bold; text-shadow: 0 0 20px #ff003c;">
+                ДХЛ
+            </div>
+            <div style="color: #aaa; font-size: 14px; margin-top: 5px;">
+                Добро пожаловать в хоккей будущего
+            </div>
+        </div>
+        
+        <!-- ФОРМА ВХОДА (показывается если не вошли) -->
+        <div id="loginSection" class="login-form">
+            <h2 style="color: #ff003c; margin-bottom: 20px;">🔐 ВХОД ДЛЯ АДМИНА</h2>
+            <input type="email" id="email" placeholder="Введите email (admin@dhl.com)">
+            <input type="password" id="password" placeholder="Введите пароль">
+            <button class="btn" onclick="login()">🚀 Войти в админ-панель</button>
+            <div id="loginMessage" class="message"></div>
+            <div style="text-align: center; margin-top: 20px; padding: 15px; background: rgba(255,0,60,0.1); border-radius: 10px;">
+                <div style="color: #ff003c; font-weight: bold;">📋 Демо доступ:</div>
+                <div>Email: <strong>admin@dhl.com</strong></div>
+                <div>Пароль: <strong>AdminDHL123</strong></div>
+            </div>
+        </div>
+        
+        <!-- АДМИН ПАНЕЛЬ (показывается после входа) -->
+        <div id="adminPanel" class="admin-panel" style="display: none;">
+            <h2 style="color: #00a8ff; margin-bottom: 20px;">👑 АДМИН ПАНЕЛЬ ДХЛ</h2>
+            
+            <button class="btn" onclick="showAddTeamForm()">➕ Добавить новую команду</button>
+            <button class="btn" onclick="addTestData()">🎮 Добавить тестовые команды</button>
+            <button class="btn btn-red" onclick="logout()">🚪 Выйти из админки</button>
+            
+            <!-- ФОРМА ДОБАВЛЕНИЯ КОМАНДЫ -->
+            <div id="addTeamForm" style="display: none; margin-top: 30px;">
+                <h3 style="color: #00a8ff; margin-bottom: 15px;">Создание новой команды</h3>
+                
+                <div class="form-group">
+                    <label for="teamName">🏒 Название команды:</label>
+                    <input type="text" id="teamName" placeholder="Например: Ледяные Волки">
+                </div>
+                
+                <div class="form-group">
+                    <label for="teamShort">🔤 Сокращение (3 буквы):</label>
+                    <input type="text" id="teamShort" placeholder="Например: ЛВ" maxlength="3">
+                </div>
+                
+                <div class="form-group">
+                    <label for="teamLogoUrl">🖼️ Ссылка на логотип (необязательно):</label>
+                    <input type="text" id="teamLogoUrl" class="logo-url-input" placeholder="https://example.com/logo.png">
+                    <div style="font-size: 12px; color: #aaa; margin-top: 5px;">
+                        Можно оставить пустым или использовать Imgur для загрузки логотипа
+                    </div>
+                </div>
+                
+                <button class="btn" onclick="saveTeam()">💾 Сохранить команду</button>
+                <button class="btn btn-red" onclick="hideAddTeamForm()">❌ Отмена</button>
+                <div id="teamMessage" class="message"></div>
+            </div>
+            
+            <!-- УПРАВЛЕНИЕ СУЩЕСТВУЮЩИМИ КОМАНДАМИ -->
+            <div style="margin-top: 30px;">
+                <h3 style="color: #00a8ff;">⚙️ Управление командами</h3>
+                <div id="adminTeamsList"></div>
+            </div>
+        </div>
+        
+        <!-- ТУРНИРНАЯ ТАБЛИЦА (видна всем) -->
+        <div class="team-list">
+            <h2 style="color: #ff003c; margin-bottom: 20px;">🏆 ТУРНИРНАЯ ТАБЛИЦА ДХЛ</h2>
+            <div id="teamsList">
+                <div style="text-align: center; padding: 30px; color: #aaa;">
+                    <div style="font-size: 40px;">🏒</div>
+                    <p>Загрузка команд...</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ИНФОРМАЦИЯ -->
+        <div style="text-align: center; margin-top: 40px; padding: 20px; background: rgba(0,0,0,0.5); border-radius: 10px;">
+            <div style="color: #00a8ff; font-weight: bold; margin-bottom: 10px;">🔥 ВАЖНАЯ ИНФОРМАЦИЯ</div>
+            <p style="color: #aaa; margin-bottom: 10px;">📱 Данные обновляются в реальном времени</p>
+            <p style="color: #aaa; margin-bottom: 10px;">👥 Все пользователи видят одинаковую информацию</p>
+            <p style="color: #aaa;">🔗 Отправьте ссылку на этот сайт друзьям</p>
+        </div>
+    </div>
+    
+    <!-- СТАТУС ПОДКЛЮЧЕНИЯ -->
+    <div class="status" id="connectionStatus">
+        <div class="status-dot"></div>
+        <span id="statusText">Подключение к ДХЛ...</span>
+    </div>
+
+    <script>
+        // ================== ВАША КОНФИГУРАЦИЯ FIREBASE ==================
+        // ↓↓↓ ЗАМЕНИТЕ ЭТО НА СВОИ ДАННЫЕ ИЗ FIREBASE ↓↓↓
+        // Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyCYJy88KKdTfyrDk22rdekFJlREyr6CskE",
+  authDomain: "dhl-hockey-1fcfa.firebaseapp.com",
+  projectId: "dhl-hockey-1fcfa",
+  storageBucket: "dhl-hockey-1fcfa.firebasestorage.app",
+  messagingSenderId: "456041844741",
+  appId: "1:456041844741:web:617801f57e968ac95d0c6c",
+  measurementId: "G-4STG1XEH7F"
+};
+
+// Initialize Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyD5K7XqjJ5m4vL8Wq9YQ2ZlHjK5mN6pL0M",
+  authDomain: "dhl-hockey.firebaseapp.com",
+  projectId: "dhl-hockey",
+  storageBucket: "dhl-hockey.appspot.com",
+  messagingSenderId: "123456789012",
+  appId: "1:123456789012:web:abcdef1234567890"
+};
+         storageBucket: "дхл-хоккей.appspot.com", // Оставляем, но не используем
+            messagingSenderId: "123456789012",
+            appId: "1:123456789012:web:abcdef1234567890"
+        };
+        // ================================================================
+        
+        // Инициализация Firebase БЕЗ Storage
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        // Storage не инициализируем - он не нужен!
+        
+        let currentUser = null;
+        
+        // Обновляем статус подключения
+        function updateConnectionStatus(connected) {
+            const statusText = document.getElementById('statusText');
+            const statusDot = document.querySelector('.status-dot');
+            
+            if (connected) {
+                statusText.textContent = '✅ Подключено к ДХЛ';
+                statusDot.style.background = '#2ecc71';
+                statusDot.style.animation = 'pulse 2s infinite';
+            } else {
+                statusText.textContent = '❌ Нет подключения';
+                statusDot.style.background = '#e74c3c';
+                statusDot.style.animation = 'none';
+            }
+        }
+        
+        // Проверка входа пользователя
+        auth.onAuthStateChanged(user => {
+            currentUser = user;
+            
+            if (user) {
+                // ПОЛЬЗОВАТЕЛЬ ВОШЁЛ КАК АДМИН
+                document.getElementById('loginSection').style.display = 'none';
+                document.getElementById('adminPanel').style.display = 'block';
+                showMessage('loginMessage', '✅ Вы успешно вошли как администратор ДХЛ!', 'success');
+                updateConnectionStatus(true);
+                
+                // Загружаем команды для админа
+                loadAdminTeams();
+            } else {
+                // ПОЛЬЗОВАТЕЛЬ НЕ ВОШЁЛ (обычный просмотр)
+                document.getElementById('loginSection').style.display = 'block';
+                document.getElementById('adminPanel').style.display = 'none';
+                updateConnectionStatus(true);
+            }
+            
+            // Всегда загружаем команды для просмотра
+            loadTeams();
+        });
+        
+        // Функция входа
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            if (!email || !password) {
+                showMessage('loginMessage', '⚠️ Введите email и пароль', 'error');
+                return;
+            }
+            
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+            } catch (error) {
+                showMessage('loginMessage', '❌ Ошибка входа: ' + error.message, 'error');
+            }
+        }
+        
+        // Функция выхода
+        function logout() {
+            auth.signOut();
+            hideAddTeamForm();
+            showMessage('loginMessage', '👋 Вы вышли из админ-панели', 'success');
+        }
+        
+        // Показать форму добавления команды
+        function showAddTeamForm() {
+            document.getElementById('addTeamForm').style.display = 'block';
+            document.getElementById('teamName').value = '';
+            document.getElementById('teamShort').value = '';
+            document.getElementById('teamLogoUrl').value = '';
+            document.getElementById('teamMessage').innerHTML = '';
+        }
+        
+        // Скрыть форму добавления команды
+        function hideAddTeamForm() {
+            document.getElementById('addTeamForm').style.display = 'none';
+        }
+        
+        // Сохранить команду в Firestore (БЕЗ Storage!)
+        async function saveTeam() {
+            if (!currentUser) {
+                showMessage('teamMessage', '❌ Войдите как админ', 'error');
+                return;
+            }
+            
+            const name = document.getElementById('teamName').value.trim();
+            const short = document.getElementById('teamShort').value.trim().toUpperCase();
+            const logoUrl = document.getElementById('teamLogoUrl').value.trim();
+            
+            // Проверка данных
+            if (!name || !short) {
+                showMessage('teamMessage', '⚠️ Введите название и сокращение', 'error');
+                return;
+            }
+            
+            if (short.length !== 2 && short.length !== 3) {
+                showMessage('teamMessage', '⚠️ Сокращение должно быть 2-3 буквы', 'error');
+                return;
+            }
+            
+            try {
+                // Сохраняем в Firestore БЕЗ загрузки файлов
+                await db.collection('teams').add({
+                    name: name,
+                    short: short,
+                    logoUrl: logoUrl || null, // Может быть пустым
+                    points: 0,
+                    games: 0,
+                    wins: 0,
+                    losses: 0,
+                    created: firebase.firestore.FieldValue.serverTimestamp(),
+                    adminId: currentUser.uid,
+                    adminEmail: currentUser.email
+                });
+                
+                // Очищаем форму
+                document.getElementById('teamName').value = '';
+                document.getElementById('teamShort').value = '';
+                document.getElementById('teamLogoUrl').value = '';
+                
+                // Показываем успешное сообщение
+                showMessage('teamMessage', '✅ Команда "' + name + '" успешно добавлена!', 'success');
+                
+                // Автоматически скрываем сообщение через 3 секунды
+                setTimeout(() => {
+                    document.getElementById('teamMessage').innerHTML = '';
+                }, 3000);
+                
+            } catch (error) {
+                showMessage('teamMessage', '❌ Ошибка сохранения: ' + error.message, 'error');
+            }
+        }
+        
+        // Добавить тестовые данные
+        async function addTestData() {
+            if (!currentUser) return;
+            
+            const testTeams = [
+                { 
+                    name: "Ледяные Волки", 
+                    short: "ЛВ", 
+                    points: 32,
+                    logoUrl: "https://i.imgur.com/3nYf5Qq.png" // Пример ссылки
+                },
+                { 
+                    name: "Стальные Тигры", 
+                    short: "СТ", 
+                    points: 28,
+                    logoUrl: "https://i.imgur.com/5mQ8pLz.png"
+                },
+                { 
+                    name: "Северный Ветер", 
+                    short: "СВ", 
+                    points: 25 
+                },
+                { 
+                    name: "Красная Машина", 
+                    short: "КМ", 
+                    points: 24 
+                },
+                { 
+                    name: "Метеор", 
+                    short: "МТ", 
+                    points: 20 
+                },
+                { 
+                    name: "Шторм", 
+                    short: "ШТ", 
+                    points: 18 
+                }
+            ];
+            
+            try {
+                for (const team of testTeams) {
+                    await db.collection('teams').add({
+                        ...team,
+                        games: 10,
+                        wins: Math.floor(team.points / 2),
+                        losses: 10 - Math.floor(team.points / 2),
+                        created: firebase.firestore.FieldValue.serverTimestamp(),
+                        adminId: currentUser.uid,
+                        adminEmail: currentUser.email
+                    });
+                }
+                showMessage('teamMessage', '✅ 6 тестовых команд добавлены!', 'success');
+            } catch (error) {
+                showMessage('teamMessage', '❌ Ошибка: ' + error.message, 'error');
+            }
+        }
+        
+        // Загрузить команды для просмотра (все пользователи)
+        function loadTeams() {
+            db.collection('teams')
+                .orderBy('points', 'desc')
+                .onSnapshot(snapshot => {
+                    const teamsList = document.getElementById('teamsList');
+                    
+                    if (snapshot.empty) {
+                        teamsList.innerHTML = `
+                            <div style="text-align: center; padding: 40px; color: #aaa;">
+                                <div style="font-size: 50px;">🏒</div>
+                                <p>Команд пока нет</p>
+                                ${!currentUser ? '<p style="margin-top: 10px; font-size: 14px;">Войдите как админ чтобы добавить команды</p>' : ''}
+                            </div>
+                        `;
+                        return;
+                    }
+                    
+                    let html = '';
+                    let position = 1;
+                    
+                    snapshot.forEach(doc => {
+                        const team = doc.data();
+                        const teamId = doc.id;
+                        
+                        // Определяем цвет места
+                        let positionColor = '#aaa';
+                        if (position === 1) positionColor = '#f1c40f'; // Золото
+                        else if (position === 2) positionColor = '#95a5a6'; // Серебро
+                        else if (position === 3) positionColor = '#cd7f32'; // Бронза
+                        else if (position <= 8) positionColor = '#2ecc71'; // Плей-офф
+                        
+                        // Логотип команды
+                        let logoHtml = `<div class="team-logo">${team.short}</div>`;
+                        if (team.logoUrl) {
+                            logoHtml = `<div class="team-logo" style="background-image: url('${team.logoUrl}'); background-size: cover;"></div>`;
+                        }
+                        
+                        html += `
+                            <div class="team-item">
+                                <div class="team-info">
+                                    <div style="min-width: 40px; text-align: center;">
+                                        <div style="font-size: 24px; font-weight: bold; color: ${positionColor};">
+                                            ${position}
+                                        </div>
+                                    </div>
+                                    ${logoHtml}
+                                    <div class="team-details">
+                                        <div style="font-weight: bold; font-size: 18px;">${team.name}</div>
+                                        <div style="color: #aaa; font-size: 14px;">
+                                            И: ${team.games || 0} • В: ${team.wins || 0} • П: ${team.losses || 0}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="team-points">
+                                    <div style="font-size: 32px; font-weight: bold; color: #ff003c;">${team.points || 0}</div>
+                                    <div style="color: #aaa; font-size: 12px;">ОЧКОВ</div>
+                                </div>
+                            </div>
+                        `;
+                        position++;
+                    });
+                    
+                    teamsList.innerHTML = html;
+                    updateConnectionStatus(true);
+                }, error => {
+                    console.error('Ошибка загрузки команд:', error);
+                    updateConnectionStatus(false);
+                });
+        }
+        
+        // Загрузить команды для админа (с кнопками управления)
+        function loadAdminTeams() {
+            if (!currentUser) return;
+            
+            db.collection('teams')
+                .orderBy('points', 'desc')
+                .onSnapshot(snapshot => {
+                    const adminTeamsList = document.getElementById('adminTeamsList');
+                    
+                    if (snapshot.empty) {
+                        adminTeamsList.innerHTML = '<p style="color: #aaa; text-align: center;">Нет команд для управления</p>';
+                        return;
+                    }
+                    
+                    let html = '<div style="display: grid; gap: 10px;">';
+                    
+                    snapshot.forEach(doc => {
+                        const team = doc.data();
+                        const teamId = doc.id;
+                        
+                        html += `
+                            <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <strong>${team.name}</strong> (${team.short})
+                                    <div style="color: #aaa; font-size: 12px;">${team.points || 0} очков</div>
+                                </div>
+                                <div>
+                                    <button onclick="editTeam('${teamId}')" style="background: #00a8ff; color: white; border: none; padding: 8px 15px; border-radius: 5px; margin-right: 5px;">✏️</button>
+                                    <button onclick="deleteTeam('${teamId}')" style="background: #ff003c; color: white; border: none; padding: 8px 15px; border-radius: 5px;">🗑️</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    html += '</div>';
+                    adminTeamsList.innerHTML = html;
+                });
+        }
+        
+        // Редактировать команду
+        async function editTeam(teamId) {
+            if (!currentUser) return;
+            
+            const newPoints = prompt('Введите новое количество очков:');
+            if (newPoints === null || newPoints === '') return;
+            
+            const points = parseInt(newPoints);
+            if (isNaN(points)) {
+                alert('Введите число!');
+                return;
+            }
+            
+            try {
+                await db.collection('teams').doc(teamId).update({
+                    points: points,
+                    updated: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                showMessage('teamMessage', '✅ Очки команды обновлены!', 'success');
+            } catch (error) {
+                showMessage('teamMessage', '❌ Ошибка обновления: ' + error.message, 'error');
+            }
+        }
+        
+        // Удалить команду
+        async function deleteTeam(teamId) {
+            if (!currentUser) return;
+            
+            if (!confirm('Вы уверены, что хотите удалить эту команду?')) return;
+            
+            try {
+                await db.collection('teams').doc(teamId).delete();
+                showMessage('teamMessage', '✅ Команда удалена!', 'success');
+            } catch (error) {
+                showMessage('teamMessage', '❌ Ошибка удаления: ' + error.message, 'error');
+            }
+        }
+        
+        // Показать сообщение
+        function showMessage(elementId, text, type) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = text;
+            element.className = `message ${type}`;
+        }
+        
+        // Автоматическая проверка подключения
+        setInterval(() => {
+            if (navigator.onLine) {
+                updateConnectionStatus(true);
+            } else {
+                updateConnectionStatus(false);
+            }
+        }, 5000);
+        
+        // Запуск при загрузке страницы
+        window.onload = function() {
+            loadTeams();
+            updateConnectionStatus(navigator.onLine);
+        };
+    </script>
+</body>
+</html>
